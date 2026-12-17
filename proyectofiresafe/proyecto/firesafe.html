@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FireSafe OPS v2.0 | Detección y Alerta de Incendios Forestales</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="firesafe.css" />
+</head>
+<body>
+
+  <!-- ==================== VISTA DE AUTENTICACIÓN ==================== -->
+  <div id="auth-view" class="auth-container">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-badge"><i data-lucide="flame"></i></div>
+        <h1>FireSafe <span class="tag-live">v2.0</span></h1>
+        <p>Sistema Nacional de Detección Temprana y Gestión por Perfiles</p>
+      </div>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Iniciar Sesión</button>
+        <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Crear Cuenta</button>
+      </div>
+
+      <div id="auth-message" class="auth-message hidden"></div>
+
+      <form id="form-login" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-email">Correo Electrónico</label>
+          <div class="input-wrapper">
+            <i data-lucide="mail"></i>
+            <input type="email" id="login-email" placeholder="operador@firesafe.cl" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <div class="input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="login-password" placeholder="••••••••" required />
+          </div>
+        </div>
+        <button type="submit" class="btn-primary full-width">
+          <i data-lucide="shield-check"></i> Ingresar al Centro de Comando
+        </button>
+      </form>
+
+      <form id="form-register" class="auth-form hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="reg-name">Nombre Completo</label>
+          <div class="input-wrapper">
+            <i data-lucide="user"></i>
+            <input type="text" id="reg-name" placeholder="Ej. Bryan Pérez" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-email">Correo Electrónico</label>
+          <div class="input-wrapper">
+            <i data-lucide="mail"></i>
+            <input type="email" id="reg-email" placeholder="usuario@firesafe.cl" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-region">Región Base</label>
+          <select id="reg-region" required>
+            <option value="Metropolitana">Región Metropolitana</option>
+            <option value="Valparaíso">Valparaíso</option>
+            <option value="O'Higgins">O'Higgins</option>
+            <option value="Maule">Maule</option>
+            <option value="Ñuble">Ñuble</option>
+            <option value="Biobío">Biobío</option>
+            <option value="La Araucanía">La Araucanía</option>
+            <option value="Los Ríos">Los Ríos</option>
+            <option value="Los Lagos">Los Lagos</option>
+            <option value="Coquimbo">Coquimbo</option>
+            <option value="Antofagasta">Antofagasta</option>
+            <option value="Atacama">Atacama</option>
+            <option value="Tarapacá">Tarapacá</option>
+            <option value="Arica y Parinacota">Arica y Parinacota</option>
+            <option value="Aysén">Aysén</option>
+            <option value="Magallanes">Magallanes</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="reg-role">Perfil Operativo (12 roles con funciones distintas)</label>
+          <select id="reg-role" onchange="showRolePreview()" required></select>
+          <small id="role-preview-desc" class="role-preview-text"></small>
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Contraseña</label>
+          <div class="input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="reg-password" placeholder="Mínimo 6 caracteres" minlength="6" required />
+          </div>
+        </div>
+        <button type="submit" class="btn-primary full-width">
+          <i data-lucide="user-plus"></i> Crear Cuenta con este Perfil
+        </button>
+      </form>
+
+      <div class="auth-divider"><span>Acceso rápido para evaluación (IE2)</span></div>
+
+      <div class="quick-demo-grid">
+        <button type="button" class="btn-demo" onclick="loginQuickProfile('Operador de Monitoreo')">
+          <i data-lucide="radio"></i> Operador
+        </button>
+        <button type="button" class="btn-demo" onclick="loginQuickProfile('Analista Táctico')">
+          <i data-lucide="bar-chart-3"></i> Analista
+        </button>
+        <button type="button" class="btn-demo" onclick="loginQuickProfile('Ciudadano Reportante')">
+          <i data-lucide="megaphone"></i> Ciudadano
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DASHBOARD PRINCIPAL ==================== -->
+  <div id="dashboard-view" class="dashboard-container hidden">
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mini">
+          <i data-lucide="flame"></i>
+          <span>FireSafe</span>
+        </div>
+        <div class="system-status">
+          <span class="pulse-dot"></span>
+          <span>EN VIVO • HU05 &lt; 3 min</span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <div class="gps-pill" id="gps-status-pill">
+          <i data-lucide="navigation"></i>
+          <span id="gps-coords-text">GPS: Obteniendo señal...</span>
+        </div>
+        <button class="btn-icon-text" onclick="locateUser(true)">
+          <i data-lucide="crosshair"></i> Mi Ubicación
+        </button>
+        <div class="role-switcher-wrap" title="Cambiar perfil en vivo">
+          <i data-lucide="repeat"></i>
+          <select id="live-role-switcher" onchange="switchLiveRole(this.value)"></select>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn-icon" onclick="openTestsModal()" title="Ejecutar Pruebas Automatizadas (IE3/IE4)">
+          <i data-lucide="flask-conical"></i>
+        </button>
+        <button id="btn-sound" class="btn-icon" onclick="toggleAlarmSound()" title="Alarma Sonora">
+          <i data-lucide="volume-2" id="sound-icon"></i>
+        </button>
+        <button class="btn-alert-trigger" onclick="openReportModal()">
+          <i data-lucide="alert-triangle"></i> Reportar Foco
+        </button>
+        <div class="user-profile">
+          <div class="user-info">
+            <span id="display-user-name">Usuario</span>
+            <small id="display-user-role">Perfil</small>
+          </div>
+          <button class="btn-logout" onclick="handleLogout()" title="Cerrar Sesión">
+            <i data-lucide="log-out"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="proximity-banner" class="proximity-banner hidden">
+      <div class="banner-content">
+        <i data-lucide="siren"></i>
+        <span id="proximity-text">ALERTA CRÍTICA: Foco activo cerca de tu ubicación.</span>
+      </div>
+      <div class="banner-actions">
+        <button onclick="focusNearestFire()">Ver en Mapa</button>
+        <button id="banner-validate-btn" class="hidden" onclick="validateNearestUnverified()">Validar en 1 Clic</button>
+      </div>
+    </div>
+
+    <main class="main-grid">
+      <aside class="sidebar">
+        <div id="role-action-panel" class="role-action-panel"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Focos Activos</span>
+            <strong class="kpi-value text-orange" id="kpi-total">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Sin Validar (HU02)</span>
+            <strong class="kpi-value text-red" id="kpi-unverified">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Más Cercano</span>
+            <strong class="kpi-value text-blue" id="kpi-nearest">-- km</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Latencia HU05</span>
+            <strong class="kpi-value text-green" id="kpi-latency">1.4 s</strong>
+          </div>
+        </div>
+
+        <div class="feed-controls">
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="search-region" placeholder="Buscar sector, comuna o región..." oninput="renderFireList()" />
+          </div>
+          <div class="filter-pills">
+            <button class="filter-pill active" onclick="setSeverityFilter('ALL', this)">Todos</button>
+            <button class="filter-pill" onclick="setSeverityFilter('CRÍTICO', this)">Críticos</button>
+            <button class="filter-pill" onclick="setSeverityFilter('ALTO', this)">Altos</button>
+            <button class="filter-pill" onclick="setSeverityFilter('MODERADO', this)">Moderados</button>
+          </div>
+        </div>
+
+        <div class="feed-header">
+          <span>ALERTAS EN TIEMPO REAL</span>
+          <span class="mono-badge" id="last-update-clock">00:00:00</span>
+        </div>
+        <div id="fire-list" class="fire-list"></div>
+      </aside>
+
+      <section class="map-section">
+        <div id="map"></div>
+
+        <div class="map-overlay-controls">
+          <div class="layer-switcher">
+            <button class="layer-btn active" onclick="switchMapLayer('satellite', this)">
+              <i data-lucide="satellite"></i> Satélite Realista
+            </button>
+            <button class="layer-btn" onclick="switchMapLayer('topo', this)">
+              <i data-lucide="mountain"></i> Relieve y Rutas
+            </button>
+          </div>
+          <div class="map-hint">
+            <i data-lucide="mouse-pointer-click"></i> Clic en el mapa para reportar un foco
+          </div>
+        </div>
+
+        <div class="map-legend">
+          <div class="legend-title">SIMBOLOGÍA</div>
+          <div class="legend-item"><span class="dot critical"></span> Crítico (&gt; 400°C)</div>
+          <div class="legend-item"><span class="dot high"></span> Alto (250°C - 400°C)</div>
+          <div class="legend-item"><span class="dot moderate"></span> Moderado (&lt; 250°C)</div>
+          <div class="legend-item"><span class="dot user"></span> Tu GPS en vivo</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL REPORTAR INCENDIO ==================== -->
+  <div id="report-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i data-lucide="flame"></i> Reportar Foco de Incendio</h3>
+        <button class="btn-close" onclick="closeReportModal()"><i data-lucide="x"></i></button>
+      </div>
+      <form onsubmit="submitFireReport(event)">
+        <div class="form-group">
+          <label for="rep-title">Sector / Nombre del Incidente</label>
+          <input type="text" id="rep-title" placeholder="Ej. Parque Metropolitano Ladera Sur" required />
+        </div>
+        <div class="form-group">
+          <label for="rep-region">Región</label>
+          <input type="text" id="rep-region" value="Metropolitana" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="rep-lat">Latitud</label>
+            <input type="number" step="any" id="rep-lat" required />
+          </div>
+          <div class="form-group">
+            <label for="rep-lng">Longitud</label>
+            <input type="number" step="any" id="rep-lng" required />
+          </div>
+        </div>
+        <button type="button" class="btn-secondary full-width mb-12" onclick="fillModalWithUserGPS()">
+          <i data-lucide="locate-fixed"></i> Usar Mi Ubicación GPS Actual
+        </button>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="rep-severity">Severidad</label>
+            <select id="rep-severity">
+              <option value="CRÍTICO">CRÍTICO (Recuadro Rojo)</option>
+              <option value="ALTO">ALTO</option>
+              <option value="MODERADO">MODERADO</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rep-hectares">Hectáreas Estimadas</label>
+            <input type="number" id="rep-hectares" value="12" min="1" required />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" onclick="closeReportModal()">Cancelar</button>
+          <button type="submit" class="btn-danger">Emitir Alerta (HU05)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PRUEBAS AUTOMATIZADAS ==================== -->
+  <div id="tests-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3><i data-lucide="flask-conical"></i> Suite de Pruebas Automatizadas (IE3 / IE4)</h3>
+        <button class="btn-close" onclick="closeTestsModal()"><i data-lucide="x"></i></button>
+      </div>
+      <p class="modal-sub">Verifica en vivo los Criterios de Aceptación de HU05, HU02, cálculo geográfico y matriz de 12 perfiles.</p>
+      <div id="test-results-container" class="test-results"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-primary" onclick="runAutomatedTests()">Ejecutar Pruebas Nuevamente</button>
+        <button type="button" class="btn-ghost" onclick="closeTestsModal()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="firesafe.js"></script>
+</body>
+</html>
